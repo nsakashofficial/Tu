@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reels — Meetwoyou</title>
+<link rel="icon" href="./web-app-manifest-192x192.png">
+<link rel="manifest" href="./site.webmanifest">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+  #top{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:14px 16px;z-index:20;background:linear-gradient(180deg,rgba(0,0,0,.6),transparent)}
+  #top a{color:#fff;text-decoration:none;font-size:22px}
+  #top h1{font-size:18px;font-weight:800}
+  #feed{height:100vh;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none}
+  #feed::-webkit-scrollbar{display:none}
+  .reel{height:100vh;width:100%;scroll-snap-align:start;position:relative;display:flex;align-items:center;justify-content:center;background:#000}
+  .reel video{height:100%;width:100%;object-fit:contain;background:#000}
+  .reel .meta{position:absolute;left:14px;right:80px;bottom:90px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+  .reel .meta .who{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .reel .meta .who img{width:38px;height:38px;border-radius:50%;border:2px solid #fff;object-fit:cover}
+  .reel .meta .who b{font-weight:700}
+  .reel .meta p{font-size:13.5px;line-height:1.5;opacity:.95}
+  .actions{position:absolute;right:14px;bottom:100px;display:flex;flex-direction:column;gap:22px;text-align:center}
+  .actions div{cursor:pointer}
+  .actions i{font-size:26px;display:block;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+  .actions small{font-size:11px;display:block;margin-top:4px;font-weight:600}
+  .heart{transition:transform .2s}
+  .heart.liked{color:#ed4956;animation:pop .35s}
+  @keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.35)}100%{transform:scale(1)}}
+  .muted-tag{position:absolute;top:60px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);padding:6px 12px;border-radius:18px;font-size:12px;opacity:0;transition:opacity .25s;pointer-events:none}
+  .muted-tag.show{opacity:1}
+  .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;color:#666;text-align:center;padding:30px}
+  .vb{color:#0095f6;font-size:13px;margin-left:3px}
+</style>
+</head>
+<body>
+<div id="top">
+  <a href="./dashboard.html">←</a>
+  <h1>Reels</h1>
+  <a href="./dashboard.html" style="font-size:16px"><i class="fas fa-home"></i></a>
+</div>
+<div id="feed"><div class="empty"><i class="fas fa-spinner fa-spin" style="font-size:32px"></i><div>Loading reels…</div></div></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import { getFirestore, collection, query, where, orderBy, onSnapshot, doc, updateDoc, arrayUnion, arrayRemove, increment, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+const cfg={apiKey:"AIzaSyBn3x2qSo8k6a9wrxNfLmVliWMmsUk8wfY",authDomain:"meetwoyou-436a2.firebaseapp.com",projectId:"meetwoyou-436a2",storageBucket:"meetwoyou-436a2.firebasestorage.app",messagingSenderId:"612788132077",appId:"1:612788132077:web:0a8b92edf26778efd4d4e4"};
+const app=initializeApp(cfg); const db=getFirestore(app); const auth=getAuth(app);
+let me=null, watched=new Set();
+
+onAuthStateChanged(auth, u => { if(!u){ location.href='./index.html'; return; } me=u; load(); });
+
+function fmt(n){ if(!n) return "0"; if(n>=1e6) return (n/1e6).toFixed(1).replace(/\.0$/,'')+"M"; if(n>=1e3) return (n/1e3).toFixed(1).replace(/\.0$/,'')+"K"; return n+""; }
+
+function load(){
+  // Only video posts become reels
+  onSnapshot(query(collection(db,"posts"),orderBy("timestamp","desc")), snap=>{
+    const feed = document.getElementById('feed');
+    feed.innerHTML = "";
+    let count=0;
+    snap.forEach(d=>{
+      const p = d.data();
+      if(!p.video) return;
+      count++;
+      const liked = p.likes?.includes(me.uid);
+      const verified = p.authorVerified ? '<i class="fas fa-check-circle vb"></i>' : '';
+      const el = document.createElement('div');
+      el.className="reel"; el.dataset.id=d.id;
+      el.innerHTML = `
+        <video src="${p.video}" loop playsinline muted></video>
+        <div class="muted-tag">Tap to unmute</div>
+        <div class="meta">
+          <div class="who"><img src="${p.authorImg||'./web-app-manifest-192x192.png'}"><b>${p.authorName||'User'}${verified}</b></div>
+          <p>${p.text||''}</p>
+        </div>
+        <div class="actions">
+          <div class="act-like"><i class="${liked?'fas':'far'} fa-heart heart ${liked?'liked':''}"></i><small>${fmt(p.likes?.length)}</small></div>
+          <div class="act-comments"><i class="far fa-comment"></i><small>${fmt(p.comments?.length)}</small></div>
+          <div class="act-views"><i class="far fa-eye"></i><small class="vcount">${fmt(p.videoViews||0)}</small></div>
+          <div class="act-share"><i class="far fa-paper-plane"></i><small>Share</small></div>
+        </div>`;
+      feed.appendChild(el);
+      const v = el.querySelector('video');
+      const tag = el.querySelector('.muted-tag');
+      v.addEventListener('click', ()=>{ v.muted=!v.muted; tag.textContent=v.muted?'Muted':'Unmuted'; tag.classList.add('show'); setTimeout(()=>tag.classList.remove('show'),900); });
+      // double tap like
+      let lastTap=0;
+      v.addEventListener('click', e=>{ const t=Date.now(); if(t-lastTap<300){ toggleLike(d.id, liked); } lastTap=t; });
+      el.querySelector('.act-like').onclick = ()=> toggleLike(d.id, liked);
+      el.querySelector('.act-share').onclick = ()=>{ navigator.clipboard.writeText(location.origin+location.pathname.replace('reels.html','dashboard.html')+'?post='+d.id); Swal.fire({toast:true,position:'top',icon:'success',title:'Link copied',timer:1200,showConfirmButton:false}); };
+      el.querySelector('.act-comments').onclick = ()=> location.href='./dashboard.html?post='+d.id;
+    });
+    if(!count) feed.innerHTML = '<div class="empty"><i class="fas fa-film" style="font-size:36px"></i><div>No reels yet. Be the first — upload a video post from the dashboard.</div></div>';
+    observe();
+  });
+}
+
+async function toggleLike(id, was){
+  await updateDoc(doc(db,"posts",id), { likes: was ? arrayRemove(me.uid) : arrayUnion(me.uid) });
+}
+
+function observe(){
+  const io = new IntersectionObserver(entries=>{
+    entries.forEach(e=>{
+      const v = e.target.querySelector('video');
+      if(!v) return;
+      if(e.isIntersecting && e.intersectionRatio>0.7){
+        v.play().catch(()=>{});
+        const id = e.target.dataset.id;
+        if(!watched.has(id)){ watched.add(id); recordView(id); }
+      } else { v.pause(); }
+    });
+  }, {threshold:[0,0.7,1]});
+  document.querySelectorAll('.reel').forEach(r=>io.observe(r));
+}
+
+async function recordView(postId){
+  try{
+    await updateDoc(doc(db,"posts",postId), { videoViews: increment(1) });
+    // also write a viewer record for insights
+    setDoc(doc(db,"postViews",postId+"_"+me.uid), {
+      postId, viewer:me.uid, t:serverTimestamp(), source:"reels"
+    }, {merge:true}).catch(()=>{});
+  }catch(e){}
+}
+</script>
+<script>if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});</script>
+</body>
+</html>

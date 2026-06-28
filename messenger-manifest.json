@@ -1,0 +1,16 @@
+{
+  "name": "Meetwoyou Messenger",
+  "short_name": "Messenger",
+  "description": "Real-time chat by Meetwoyou.",
+  "start_url": "./messenger.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#0095f6",
+  "orientation": "portrait",
+  "categories": ["communication", "social"],
+  "icons": [
+    { "src": "./web-app-manifest-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "./web-app-manifest-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

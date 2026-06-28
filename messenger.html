@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Meetwoyou Messenger</title>
+<link rel="icon" href="./web-app-manifest-192x192.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="manifest" href="./messenger-manifest.json">
+<meta name="theme-color" content="#0095f6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<style>
+  :root{--primary:#0095f6;--bg:#000;--card:#121212;--text:#fff;--gray:#8e8e8e;--input:#1c1c1c;--danger:#ed4956;--verified:#0095f6}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);height:100vh;overflow:hidden}
+  #loader{position:fixed;inset:0;background:#000;display:flex;align-items:center;justify-content:center;z-index:9999;flex-direction:column;gap:14px}
+  .spin{width:42px;height:42px;border:3px solid #262626;border-top-color:var(--primary);border-radius:50%;animation:s 1s linear infinite}
+  @keyframes s{to{transform:rotate(360deg)}}
+  .top{position:sticky;top:0;background:#000;padding:14px 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #1f1f1f;z-index:5}
+  .top h1{margin:0;font-size:22px;font-weight:800}
+  .top .install{margin-left:auto;background:var(--primary);color:#fff;border:none;padding:7px 14px;border-radius:18px;font-weight:700;font-size:12px;cursor:pointer;display:none}
+  #app{display:flex;flex-direction:column;height:100vh}
+  #login-card{margin:auto;background:var(--card);padding:30px 22px;border-radius:18px;width:90%;max-width:380px}
+  #login-card h2{margin:0 0 16px;text-align:center}
+  #login-card input{width:100%;padding:12px;border-radius:10px;border:1px solid #262626;background:#000;color:#fff;margin-bottom:10px;outline:none}
+  #login-card button{width:100%;padding:12px;border-radius:10px;border:none;background:var(--primary);color:#fff;font-weight:700;cursor:pointer}
+  #inbox{flex:1;overflow-y:auto}
+  .search{padding:10px 14px}
+  .search input{width:100%;padding:10px 14px;border-radius:18px;background:var(--input);border:none;color:#fff;outline:none}
+  .row{display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer;border-bottom:1px solid #0f0f0f;transition:background .15s}
+  .row:active{background:#1a1a1a}
+  .row img{width:54px;height:54px;border-radius:50%;object-fit:cover}
+  .row .meta{flex:1;min-width:0}
+  .row .top-line{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .row b{font-size:15px}
+  .row .time{color:var(--gray);font-size:11px;white-space:nowrap}
+  .row .last{color:var(--gray);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+  .row .last.unr{color:#fff;font-weight:600}
+  .badge{background:var(--primary);color:#fff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;min-width:18px;text-align:center}
+  .vb{color:var(--verified);font-size:12px;margin-left:3px}
+  .online-dot{position:absolute;width:14px;height:14px;background:#4cd137;border-radius:50%;border:2px solid #000;bottom:0;right:0}
+  .ava-wrap{position:relative}
+  /* Chat view */
+  #chat{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:20}
+  #chat .top{gap:10px}
+  #chat .info b{display:block;font-size:14px}
+  #chat .info small{color:var(--gray);font-size:11px}
+  #chat-box{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;background:radial-gradient(circle at top right,#0a0a0a,#000)}
+  .bub{padding:9px 13px;border-radius:18px;margin:3px 0;max-width:78%;font-size:14px;word-wrap:break-word;position:relative}
+  .bub.me{align-self:flex-end;background:var(--primary);border-bottom-right-radius:4px}
+  .bub.them{align-self:flex-start;background:#262626;border-bottom-left-radius:4px}
+  .bub .ts{font-size:10px;opacity:.65;margin-top:4px;display:block;text-align:right}
+  .bub img,.bub video{max-width:100%;border-radius:12px;margin-top:6px;display:block}
+  #composer{padding:10px 12px;display:flex;gap:8px;align-items:center;background:#0a0a0a;border-top:1px solid #1f1f1f}
+  #composer input[type=text]{flex:1;padding:10px 14px;border-radius:22px;border:none;background:var(--input);color:#fff;outline:none}
+  #composer .ic{color:var(--primary);font-size:20px;padding:6px;cursor:pointer}
+  .empty{text-align:center;color:var(--gray);padding:50px 20px;font-size:14px}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="loader"><div class="spin"></div><div style="font-size:13px;color:#666">Meetwoyou Messenger</div></div>
+
+<div id="app" class="hidden">
+  <div class="top">
+    <i class="fas fa-comment-dots" style="color:var(--primary);font-size:22px"></i>
+    <h1>Messenger</h1>
+    <button class="install" id="install-btn"><i class="fas fa-download"></i> Install</button>
+    <i class="fas fa-sign-out-alt" onclick="logoutMessenger()" style="color:var(--gray);padding:6px;cursor:pointer"></i>
+  </div>
+  <div class="search"><input id="q" placeholder="Search messages..." oninput="filterInbox()"></div>
+  <div id="inbox"></div>
+</div>
+
+<div id="login">
+  <div id="login-card" class="hidden">
+    <h2>Sign in</h2>
+    <input type="email" id="le" placeholder="Email">
+    <input type="password" id="lp" placeholder="Password">
+    <button onclick="loginMessenger()">Sign in to Messenger</button>
+    <p style="text-align:center;font-size:12px;color:var(--gray);margin-top:14px">Uses your Meetwoyou account</p>
+  </div>
+</div>
+
+<div id="chat">
+  <div class="top">
+    <i class="fas fa-arrow-left" onclick="closeChat()" style="cursor:pointer;font-size:20px"></i>
+    <div class="ava-wrap">
+      <img id="ch-img" src="" style="width:38px;height:38px;border-radius:50%;object-fit:cover">
+      <div id="ch-online" class="online-dot hidden"></div>
+    </div>
+    <div class="info">
+      <b id="ch-name"></b>
+      <small id="ch-status">offline</small>
+    </div>
+    <div style="margin-left:auto;display:flex;gap:14px">
+      <i class="fas fa-phone-alt" style="color:var(--primary);cursor:pointer"></i>
+      <i class="fas fa-video" style="color:var(--primary);cursor:pointer"></i>
+    </div>
+  </div>
+  <div id="chat-box"></div>
+  <div id="composer">
+    <label for="mf"><i class="fas fa-camera ic"></i></label>
+    <input type="file" id="mf" accept="image/*,video/*" hidden onchange="sendMedia(this)">
+    <input type="text" id="mi" placeholder="Message..." onkeydown="if(event.key==='Enter')sendText()">
+    <i class="far fa-paper-plane ic" onclick="sendText()"></i>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, setPersistence, browserLocalPersistence, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import { getFirestore, collection, onSnapshot, doc, getDoc, addDoc, updateDoc, serverTimestamp, query, orderBy, writeBatch, Timestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+const cfg = {
+  apiKey:"AIzaSyBn3x2qSo8k6a9wrxNfLmVliWMmsUk8wfY",
+  authDomain:"meetwoyou-436a2.firebaseapp.com",
+  projectId:"meetwoyou-436a2",
+  storageBucket:"meetwoyou-436a2.firebasestorage.app",
+  messagingSenderId:"612788132077",
+  appId:"1:612788132077:web:0a8b92edf26778efd4d4e4"
+};
+const app = initializeApp(cfg);
+const auth = getAuth(app);
+const db = getFirestore(app);
+let me=null, activeChat=null, allInbox=[], unsubChat=null, unsubStatus=null;
+const vB = ' <i class="fas fa-check-circle vb"></i>';
+
+const timeAgo = ts => {
+  if(!ts) return "";
+  const d = ts instanceof Timestamp ? ts.toDate() : new Date(ts);
+  const s = Math.floor((Date.now()-d)/1000);
+  if(s<60) return "now";
+  if(s<3600) return Math.floor(s/60)+"m";
+  if(s<86400) return Math.floor(s/3600)+"h";
+  if(s<86400*7) return Math.floor(s/86400)+"d";
+  return d.toLocaleDateString();
+};
+
+onAuthStateChanged(auth, async u => {
+  document.getElementById('loader').classList.add('hidden');
+  if(u){
+    me = u;
+    updateDoc(doc(db,"users",u.uid),{lastActive:serverTimestamp()}).catch(()=>{});
+    setInterval(()=>updateDoc(doc(db,"users",u.uid),{lastActive:serverTimestamp()}).catch(()=>{}), 180000);
+    document.getElementById('login').classList.add('hidden');
+    document.getElementById('app').classList.remove('hidden');
+    loadInbox();
+  } else {
+    document.getElementById('app').classList.add('hidden');
+    document.getElementById('login').classList.remove('hidden');
+    document.getElementById('login-card').classList.remove('hidden');
+  }
+});
+
+window.loginMessenger = async () => {
+  const e = document.getElementById('le').value;
+  const p = document.getElementById('lp').value;
+  if(!e||!p) return;
+  try{ await setPersistence(auth, browserLocalPersistence); await signInWithEmailAndPassword(auth,e,p); }
+  catch(err){ Swal.fire({icon:'error',title:'Login failed',text:err.message,background:'#121212',color:'#fff'}); }
+};
+window.logoutMessenger = () => signOut(auth);
+
+function loadInbox(){
+  onSnapshot(query(collection(db,"messages"),orderBy("timestamp","desc")), async snap=>{
+    const map = new Map();
+    snap.forEach(d=>{
+      const m = d.data();
+      if(m.sender!==me.uid && m.receiver!==me.uid) return;
+      const other = m.sender===me.uid ? m.receiver : m.sender;
+      if(!map.has(other)){
+        map.set(other,{last:m.mediaType?`Sent a ${m.mediaType}`:(m.text||"Media"),time:m.timestamp,unread:(m.receiver===me.uid&&!m.seen)?1:0});
+      } else if(m.receiver===me.uid&&!m.seen){
+        map.get(other).unread++;
+      }
+    });
+    allInbox = [];
+    for(const [uid,data] of map){
+      const us = await getDoc(doc(db,"users",uid));
+      if(us.exists()) allInbox.push({uid, user:us.data(), ...data});
+    }
+    renderInbox(allInbox);
+  });
+}
+
+function renderInbox(list){
+  const box = document.getElementById('inbox');
+  if(!list.length){ box.innerHTML = '<div class="empty">No conversations yet</div>'; return; }
+  box.innerHTML = list.map(c=>{
+    const online = c.user.lastActive && (Date.now()-c.user.lastActive.toDate() < 300000);
+    return `<div class="row" onclick="openChat('${c.uid}','${(c.user.displayName||'').replace(/'/g,"\\'")}','${c.user.photoURL||''}')">
+      <div class="ava-wrap"><img src="${c.user.photoURL||'./web-app-manifest-192x192.png'}">${online?'<div class="online-dot"></div>':''}</div>
+      <div class="meta">
+        <div class="top-line"><b>${c.user.displayName||'User'}${c.user.isVerified?vB:''}</b><span class="time">${timeAgo(c.time)}</span></div>
+        <div class="top-line"><span class="last ${c.unread?'unr':''}">${c.last}</span>${c.unread?`<span class="badge">${c.unread}</span>`:''}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+window.filterInbox = () => {
+  const q = document.getElementById('q').value.toLowerCase();
+  renderInbox(allInbox.filter(c => (c.user.displayName||'').toLowerCase().includes(q)));
+};
+
+window.openChat = (uid,name,img) => {
+  activeChat = uid;
+  document.getElementById('ch-name').innerHTML = name;
+  document.getElementById('ch-img').src = img || './web-app-manifest-192x192.png';
+  document.getElementById('chat').style.display='flex';
+  if(unsubStatus) unsubStatus();
+  unsubStatus = onSnapshot(doc(db,"users",uid), s=>{
+    const d = s.data();
+    if(d?.isVerified) document.getElementById('ch-name').innerHTML = name+vB;
+    const online = d?.lastActive && (Date.now()-d.lastActive.toDate() < 300000);
+    document.getElementById('ch-status').innerText = online ? 'Active now' : 'Last seen '+timeAgo(d?.lastActive);
+    document.getElementById('ch-online').classList.toggle('hidden', !online);
+  });
+  if(unsubChat) unsubChat();
+  unsubChat = onSnapshot(query(collection(db,"messages"),orderBy("timestamp","asc")), snap=>{
+    const box = document.getElementById('chat-box');
+    box.innerHTML = "";
+    const batch = writeBatch(db);
+    let touched=false;
+    snap.forEach(d=>{
+      const m = d.data();
+      const between = (m.sender===me.uid&&m.receiver===uid)||(m.sender===uid&&m.receiver===me.uid);
+      if(!between) return;
+      const isMe = m.sender===me.uid;
+      let media = "";
+      if(m.mediaUrl){
+        media = m.mediaType==='video' ? `<video src="${m.mediaUrl}" controls></video>` : `<img src="${m.mediaUrl}" onclick="window.open('${m.mediaUrl}','_blank')">`;
+      }
+      const tick = isMe ? (m.seen?'<i class="fas fa-check-double" style="color:#fff"></i>':'<i class="fas fa-check"></i>') : '';
+      box.innerHTML += `<div class="bub ${isMe?'me':'them'}">${m.text?`<div>${m.text}</div>`:''}${media}<span class="ts">${timeAgo(m.timestamp)} ${tick}</span></div>`;
+      if(!isMe && !m.seen){ batch.update(doc(db,"messages",d.id),{seen:true}); touched=true; }
+    });
+    if(touched) batch.commit();
+    box.scrollTop = box.scrollHeight;
+  });
+};
+
+window.closeChat = () => {
+  document.getElementById('chat').style.display='none';
+  if(unsubChat) unsubChat();
+  if(unsubStatus) unsubStatus();
+  activeChat = null;
+};
+
+window.sendText = async () => {
+  const i = document.getElementById('mi');
+  const t = i.value.trim();
+  if(!t || !activeChat) return;
+  i.value = "";
+  await addDoc(collection(db,"messages"),{sender:me.uid,receiver:activeChat,text:t,seen:false,timestamp:serverTimestamp()});
+};
+
+window.sendMedia = async input => {
+  if(!input.files[0]||!activeChat) return;
+  const f = input.files[0];
+  Swal.fire({title:'Sending...',didOpen:()=>Swal.showLoading(),background:'#121212',color:'#fff',toast:true,position:'top'});
+  try{
+    const fd = new FormData();
+    fd.append('file',f); fd.append('upload_preset','Meetwoyou');
+    const r = await fetch('https://api.cloudinary.com/v1_1/dpgawb5sl/auto/upload',{method:'POST',body:fd});
+    const j = await r.json();
+    if(!j.secure_url) throw new Error('upload failed');
+    await addDoc(collection(db,"messages"),{sender:me.uid,receiver:activeChat,mediaUrl:j.secure_url,mediaType:f.type.startsWith('video')?'video':'image',seen:false,timestamp:serverTimestamp()});
+    Swal.close();
+  }catch(e){ Swal.fire({icon:'error',title:'Failed',background:'#121212',color:'#fff'}); }
+  input.value = "";
+};
+</script>
+
+<script>
+if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+let dp;
+window.addEventListener('beforeinstallprompt', e=>{ e.preventDefault(); dp=e; const b=document.getElementById('install-btn'); b.style.display='inline-flex'; b.onclick=async()=>{ if(dp){dp.prompt(); await dp.userChoice; dp=null; b.style.display='none';} }; });
+</script>
+</body>
+</html>
